@@ -37,7 +37,7 @@ public class FilterSettings {
 
     private static synchronized void loadSettings() {
         try {
-            File settingsFile = new File(SETTINGS_FILE);
+            File settingsFile = Constants.resolveFile(SETTINGS_FILE);
             if (settingsFile.exists()) {
                 try (FileInputStream fis = new FileInputStream(settingsFile)) {
                     properties.load(fis);
@@ -73,7 +73,7 @@ public class FilterSettings {
             updates.put(FILTER_NORMAL_KEY, properties.getProperty(FILTER_NORMAL_KEY, String.valueOf(DEFAULT_NORMAL)));
             updates.put(FILTER_ALTO_KEY, properties.getProperty(FILTER_ALTO_KEY, String.valueOf(DEFAULT_ALTO)));
             updates.put(FILTER_URGENTE_KEY, "true");
-            PropertiesFileUtil.updateProperties(new File(SETTINGS_FILE), updates);
+            PropertiesFileUtil.updateProperties(Constants.resolveFile(SETTINGS_FILE), updates);
             logger.info("[FilterSettings] Configuracoes salvas com sucesso");
         } catch (IOException e) {
             logger.warn("[FilterSettings] Erro ao salvar configuracoes: {}", e.getMessage());

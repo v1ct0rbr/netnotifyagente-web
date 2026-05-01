@@ -146,14 +146,14 @@ public class NetnotifyagentWebLauncher {
     private static Properties loadSettings() {
         Properties props = new Properties();
         try {
-            File settingsFile = new File(Constants.SETTINGS_FILE_PATH);
+            File settingsFile = Constants.resolveFile(Constants.SETTINGS_FILE_PATH);
             if (settingsFile.exists()) {
                 try (FileInputStream fis = new FileInputStream(settingsFile)) {
                     props.load(fis);
-                    System.out.println("Configuracoes carregadas de: " + Constants.SETTINGS_FILE_PATH);
+                    System.out.println("Configuracoes carregadas de: " + settingsFile.getAbsolutePath());
                 }
             } else {
-                System.out.println("Arquivo de configuracoes nao encontrado em: " + Constants.SETTINGS_FILE_PATH);
+                System.out.println("Arquivo de configuracoes nao encontrado em: " + settingsFile.getAbsolutePath());
             }
         } catch (Exception e) {
             System.err.println("Erro ao carregar configuracoes: " + e.getMessage());

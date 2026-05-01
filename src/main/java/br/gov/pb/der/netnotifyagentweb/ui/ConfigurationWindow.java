@@ -33,7 +33,7 @@ public class ConfigurationWindow {
 
     private Stage stage;
     private final Properties properties;
-    private static final String SETTINGS_FILE = "resources/settings.properties";
+    private static final String SETTINGS_FILE = Constants.SETTINGS_FILE_PATH;
 
     private TextField serverUrlField;
     private TextField apiTokenField;
@@ -57,7 +57,7 @@ public class ConfigurationWindow {
 
     private void loadProperties() {
         try {
-            File settingsFile = new File(SETTINGS_FILE);
+            File settingsFile = Constants.resolveFile(SETTINGS_FILE);
             if (settingsFile.exists()) {
                 try (FileInputStream fis = new FileInputStream(settingsFile)) {
                     this.properties.load(fis);
@@ -258,7 +258,7 @@ public class ConfigurationWindow {
         updates.put("notifications.display.mode",
                 "Browser".equalsIgnoreCase(selected) ? "browser" : "window");
 
-        PropertiesFileUtil.updateProperties(new File(SETTINGS_FILE), updates);
+        PropertiesFileUtil.updateProperties(Constants.resolveFile(SETTINGS_FILE), updates);
 
         for (Map.Entry<String, String> e : updates.entrySet()) {
             properties.setProperty(e.getKey(), e.getValue());

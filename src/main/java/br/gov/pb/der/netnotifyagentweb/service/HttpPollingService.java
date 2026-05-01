@@ -49,6 +49,8 @@ public class HttpPollingService {
 
     private Thread pollingThread;
     private LocalDateTime lastPollTime;
+    // Chave de dedup composta: "id|lastSentAt" — garante que reenvios agendados
+    // (com novo lastSentAt) sejam exibidos novamente pelo agente web.
     private final Set<String> seenMessageIds = new HashSet<>();
 
     // Config fields
@@ -121,7 +123,7 @@ public class HttpPollingService {
 
     private void loadConfig() {
         Properties props = new Properties();
-        try (FileInputStream fis = new FileInputStream(new File(Constants.SETTINGS_FILE_PATH))) {
+        try (FileInputStream fis = new FileInputStream(Constants.resolveFile(Constants.SETTINGS_FILE_PATH))) {
             props.load(fis);
         } catch (IOException e) {
             logger.warn("[HttpPollingService] Erro ao carregar settings.properties: {}", e.getMessage());
@@ -141,22 +143,28 @@ public class HttpPollingService {
     private void pollLoop() {
         while (running) {
             try {
+                // Registra o início do poll ANTES de buscar para evitar janela cega:
+                // mensagens criadas entre o snapshot do servidor e o processamento local
+                // serão cobertas pelo próximo poll (since = pollStartTime).
+                LocalDateTime pollStartTime = LocalDateTime.now();
+
                 List<AgentMessage> messages = fetchMessages();
                 connected = true;
                 status = "Conectado";
                 lastError = null;
 
                 for (AgentMessage msg : messages) {
-                    String msgId = msg.id() != null ? msg.id().toString() : "";
-                    if (!msgId.isEmpty() && seenMessageIds.contains(msgId)) {
+                    // Chave composta id + lastSentAt: permite que a mesma mensagem apareça
+                    // novamente quando o servidor a re-despacha com novo lastSentAt (recorrentes).
+                    String seenKey = buildSeenKey(msg);
+                    if (!seenKey.isEmpty() && seenMessageIds.contains(seenKey)) {
                         continue;
                     }
-                    if (!msgId.isEmpty()) {
+                    if (!seenKey.isEmpty()) {
                         if (seenMessageIds.size() >= MAX_SEEN_IDS) {
-                            // Remove oldest entries (as a set doesn't track order, use a cap strategy)
                             seenMessageIds.clear();
                         }
-                        seenMessageIds.add(msgId);
+                        seenMessageIds.add(seenKey);
                     }
 
                     if (!FilterSettings.shouldShowMessage(msg.level())) {
@@ -172,7 +180,9 @@ public class HttpPollingService {
                     }
                 }
 
-                lastPollTime = LocalDateTime.now();
+                // Avança cursor para o início DESTE poll, não após o processamento,
+                // garantindo que nenhuma mensagem caia na janela cega.
+                lastPollTime = pollStartTime;
 
             } catch (UnauthorizedException e) {
                 connected = false;
@@ -230,5 +240,16 @@ public class HttpPollingService {
 
     private static class UnauthorizedException extends IOException {
         UnauthorizedException(String message) { super(message); }
+    }
+
+    /**
+     * Gera chave de dedup composta por id + lastSentAt.
+     * Com isso mensagens recorrentes — que têm o mesmo id mas diferente lastSentAt
+     * a cada ciclo do scheduler — são exibidas novamente no agente web.
+     */
+    private static String buildSeenKey(AgentMessage msg) {
+        if (msg.id() == null) return "";
+        String sentPart = msg.lastSentAt() != null ? msg.lastSentAt().format(ISO_FMT) : "null";
+        return msg.id() + "|" + sentPart;
     }
 }

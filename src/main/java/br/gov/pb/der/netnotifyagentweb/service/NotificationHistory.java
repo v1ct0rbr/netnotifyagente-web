@@ -50,7 +50,7 @@ public final class NotificationHistory {
     }
 
     private void load() {
-        File file = new File(Constants.HISTORY_FILE_PATH);
+        File file = Constants.resolveFile(Constants.HISTORY_FILE_PATH);
         if (!file.exists()) return;
         try {
             List<HistoryEntry> loaded = MAPPER.readValue(file, new TypeReference<List<HistoryEntry>>() {});
@@ -65,7 +65,7 @@ public final class NotificationHistory {
         List<HistoryEntry> snapshot = new ArrayList<>(entries);
         Thread t = new Thread(() -> {
             try {
-                MAPPER.writerWithDefaultPrettyPrinter().writeValue(new File(Constants.HISTORY_FILE_PATH), snapshot);
+                MAPPER.writerWithDefaultPrettyPrinter().writeValue(Constants.resolveFile(Constants.HISTORY_FILE_PATH), snapshot);
             } catch (IOException e) {
                 logger.warn("Nao foi possivel salvar historico de notificacoes: {}", e.getMessage());
             }
